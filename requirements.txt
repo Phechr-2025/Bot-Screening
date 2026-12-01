@@ -1,0 +1,6 @@
+python-telegram-bot==22.8
+litellm>=1.60.0
+python-dotenv>=1.0.1,<2.0
+fastapi>=0.115.0,<1.0
+uvicorn[standard]>=0.30.0,<1.0
+cryptography>=43.0.0
