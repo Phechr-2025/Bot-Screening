@@ -14,8 +14,8 @@ body{margin:0;min-height:100vh;display:grid;place-items:center;padding:22px;back
 .pill{display:inline-flex;align-items:center;gap:7px;border:1px solid #285d62;background:#12373b;color:#89e5da;border-radius:99px;padding:6px 10px;font-size:11px;margin-bottom:15px}
 h1{font-size:25px;letter-spacing:-.03em;margin:0 0 9px}.sub{color:var(--muted);font-size:13px;line-height:1.8;margin:0 0 20px}
 .field{display:block;color:#cbd7eb;font-size:12px;margin:15px 0 8px}input{width:100%;height:48px;border:1px solid #30415f;border-radius:12px;background:#0b1428;color:var(--text);padding:0 14px;font:inherit;outline:none}input:focus{border-color:#9286ff;box-shadow:0 0 0 3px #8878ff22}input::placeholder{color:#7384a2}
-button{margin-top:20px;width:100%;min-height:49px;border:0;border-radius:12px;background:linear-gradient(100deg,#8b7cff,#6268e8);color:white;font:600 14px inherit;cursor:pointer;padding:12px}button:disabled{opacity:.6;cursor:wait}.error{display:none;margin-top:14px;padding:11px 13px;border:1px solid #7c3a51;border-radius:10px;background:#3c1c2c;color:#ffb4c5;font-size:12px;line-height:1.7}.foot{margin-top:22px;padding-top:16px;border-top:1px solid #26344d;color:#8091ad;font-size:11px;line-height:1.8}
-@media(max-width:390px){body{padding:12px}.card{border-radius:18px}.step{font-size:11px}}
+button{margin-top:20px;width:100%;min-height:49px;border:0;border-radius:12px;background:linear-gradient(100deg,#8b7cff,#6268e8);color:white;font:600 14px inherit;cursor:pointer;padding:12px}button:disabled{opacity:.6;cursor:wait}.error{display:none;margin-top:14px;padding:11px 13px;border:1px solid #7c3a51;border-radius:10px;background:#3c1c2c;color:#ffb4c5;font-size:12px;line-height:1.7}
+@media(max-width:390px){body{padding:12px}.card{border-radius:18px}}
 </style>
 </head>
 <body>
@@ -28,14 +28,13 @@ button{margin-top:20px;width:100%;min-height:49px;border:0;border-radius:12px;ba
  <form id="setupForm">
   <label class="field" for="username">ชื่อผู้ใช้</label>
   <input id="username" type="text" autocomplete="username" maxlength="80" required autofocus placeholder="ตั้งชื่อผู้ใช้">
-  <label class="field" for="password">ตั้งรหัสผ่าน Dashboard (อย่างน้อย 12 ตัวอักษร)</label>
-  <input id="password" type="password" minlength="12" autocomplete="new-password" required>
   <label class="field" for="confirm">ยืนยันรหัสผ่าน Dashboard</label>
-  <input id="confirm" type="password" minlength="12" autocomplete="new-password" required>
+  <input id="confirm" type="password" autocomplete="new-password" required>
+  <label class="field" for="password">ตั้งรหัสผ่าน Dashboard</label>
+  <input id="password" type="password" autocomplete="new-password" required>
   <button id="submit" type="submit">สร้างรหัสผ่านและเข้าสู่ Dashboard ↗</button>
   <div id="error" class="error" role="alert"></div>
  </form>
- <div class="foot">หากมีชื่อผู้ใช้และรหัสผ่านใน Volume แล้ว ระบบจะแสดงหน้าเข้าสู่ระบบ<br>แนะนำให้ Mount Railway Volume ที่ <strong>/data</strong> เพื่อเก็บข้อมูลไว้หลัง Deploy</div>
 </main>
 <script>
 const form=document.getElementById('setupForm'),err=document.getElementById('error'),btn=document.getElementById('submit');

@@ -142,7 +142,7 @@ def initialize_auth_if_possible() -> None:
     if AUTH_PATH.exists():
         return
     bootstrap = os.getenv("DASHBOARD_PASSWORD", "")
-    if len(bootstrap) >= 12:
+    if bootstrap:
         try:
             username = _normalize_username(os.getenv("DASHBOARD_USERNAME", "admin"))
         except ValueError:
@@ -159,8 +159,8 @@ def initialize_auth_if_possible() -> None:
 
 def set_dashboard_credentials(username: str, password: str) -> None:
     username = _normalize_username(username)
-    if len(password) < 12:
-        raise ValueError("รหัสผ่านใหม่ต้องมีอย่างน้อย 12 ตัวอักษร")
+    if not password:
+        raise ValueError("กรุณากรอกรหัสผ่าน Dashboard")
     salt = secrets.token_bytes(16)
     _write_json_atomic(AUTH_PATH, {
         "username": username,

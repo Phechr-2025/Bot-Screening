@@ -20,7 +20,7 @@ Telegram group moderation bot using AI through LiteLLM, with a web Dashboard for
 2. Add a Railway **Volume** and set its Mount Path to `/data`. The Dockerfile already sets `DATA_DIR=/data`.
 3. Railway provides `PORT` automatically. The Dockerfile sets `DATA_DIR=/data`. You do not need to set the Telegram Token in Railway Variables unless you prefer using an environment variable as a fallback.
 
-4. Deploy and open the Railway public domain. On a fresh `/data` Volume, create a username and a Dashboard password of at least 12 characters on the setup page. If the Volume already has an account, sign in with its username and password.
+4. Deploy and open the Railway public domain. On a fresh `/data` Volume, create a username and Dashboard password on the setup page. If the Volume already has an account, sign in with its username and password.
 5. Open **ระบบและความปลอดภัย → ตั้งค่า Telegram Bot Token**. Paste the token from `@BotFather` and click **บันทึกและเชื่อมต่อ Telegram**. The server verifies the token before replacing the saved one.
 6. Open **AI & โมเดล**. Select a provider/model and enter the provider API Key. Press **บันทึกการตั้งค่า**, then **ทดสอบการเชื่อมต่อ AI**.
 7. Add the bot to the target Telegram group, make it an administrator and grant **Delete Messages**. Disable Privacy Mode via `@BotFather` (`/setprivacy` → select bot → `Disable`) if needed so it can receive all group messages. Re-add the bot after changing Privacy Mode.
@@ -30,6 +30,7 @@ Telegram group moderation bot using AI through LiteLLM, with a web Dashboard for
 ## First-run security and persistent data
 
 - Create the Dashboard username and password on `/setup` when the Volume has no account. The first person to open setup can create the account, so keep the service private until setup is complete. When `auth.json` already exists in `/data`, the app sends visitors to login and requires both username and password.
+- หากมีชื่อผู้ใช้และรหัสผ่านใน Volume แล้ว ระบบจะแสดงหน้าเข้าสู่ระบบ แนะนำให้ Mount Railway Volume ที่ **/data** เพื่อเก็บข้อมูลไว้หลัง Deploy
 - Older Volumes that contain a password but no username can sign in once with username `admin` (or `DASHBOARD_USERNAME`, if set) and the existing password; the app then saves the username in `auth.json`.
 - Dashboard password can be changed later from **ระบบและความปลอดภัย**. Changing it invalidates existing login sessions.
 - AI API Keys and the Telegram Bot Token entered through the Dashboard are encrypted using a random persistent key saved in `DATA_DIR/master.key`; the key and plaintext credentials are never returned to the browser.
