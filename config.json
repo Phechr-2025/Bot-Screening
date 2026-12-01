@@ -1,0 +1,39 @@
+{
+  "ai_model": "",
+  "moderation_enabled": true,
+  "litellm_api_base": "",
+  "categories": [
+    {
+      "name": "โฆษณาและสแปม",
+      "description": "การโฆษณาสินค้า/บริการที่ไม่ได้รับอนุญาต การส่งข้อความซ้ำ การชวนออกไปซื้อขายหรือเข้ากลุ่มอื่น และข้อความรบกวนที่มีเจตนาโปรโมต",
+      "examples": ["รับทำเว็บ ทักแชต", "เข้ากลุ่มลงทุน", "ส่งลิงก์ซ้ำหลายครั้ง"],
+      "enabled": true
+    },
+    {
+      "name": "หลอกลวงและฟิชชิง",
+      "description": "ข้อความหลอกเอารหัสผ่าน OTP ข้อมูลบัญชี เงิน หรือพาไปยังลิงก์ปลอมเพื่อขโมยข้อมูล",
+      "examples": ["ยืนยันบัญชีผ่านลิงก์นี้", "ส่ง OTP มาให้แอดมิน"],
+      "enabled": true
+    },
+    {
+      "name": "เนื้อหาผิดกฎกลุ่ม",
+      "description": "ข้อความที่ขัดต่อกฎของกลุ่มซึ่งผู้ดูแลกำหนดไว้ในคำสั่งเพิ่มเติมเท่านั้น",
+      "examples": [],
+      "enabled": true
+    }
+  ],
+  "strictness": 3,
+  "delete_threshold": 0.9,
+  "dry_run": true,
+  "timeout_seconds": 15,
+  "max_concurrent_checks": 12,
+  "max_characters": 12000,
+  "excluded_user_ids": [],
+  "excluded_usernames": [],
+  "excluded_admins": false,
+  "allowed_chat_ids": [],
+  "custom_instructions": "ลบเฉพาะเนื้อหาที่เข้าเกณฑ์หมวดหมู่ด้านบนอย่างชัดเจน ห้ามลบการสนทนาปกติ การถามเพื่อความรู้ หรือการเตือนภัย",
+  "fail_closed": false,
+  "analyze_text": true,
+  "analyze_captions": true
+}
