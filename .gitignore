@@ -1,0 +1,12 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+data/
+.DS_Store
+*.enc
+*.key
+*.token
+moderation_audit.jsonl
+auth.json
+known_chats.json

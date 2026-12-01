@@ -12,25 +12,25 @@ Telegram group moderation bot using AI through LiteLLM, with a web Dashboard for
 - Telegram groups: list groups observed by the bot and choose which Chat IDs to moderate, or allow every group.
 - Performance: AI timeout, concurrent checks and maximum analyzed characters.
 - Diagnostics: test the AI connection, check Telegram runtime status and inspect moderation history.
-- Security: create the Dashboard password during first-time setup and change it later from the website.
+- Security: create the Dashboard username and password during first-time setup and change the password later from the website.
 
 ## Quick deploy on Railway
 
 1. Upload this project to a GitHub repository and deploy it on Railway using the Dockerfile.
 2. Add a Railway **Volume** and set its Mount Path to `/data`. The Dockerfile already sets `DATA_DIR=/data`.
-3. Railway provides `PORT` automatically. Create a Volume mounted at `/data`; the Dockerfile sets `DATA_DIR=/data`. You do not need to set the Telegram Token in Railway Variables unless you prefer using an environment variable as a fallback.
+3. Railway provides `PORT` automatically. The Dockerfile sets `DATA_DIR=/data`. You do not need to set the Telegram Token in Railway Variables unless you prefer using an environment variable as a fallback.
 
-4. Deploy and open the Railway public domain.
-5. On the first boot, open Deployments → View Logs. Copy the one-time line beginning `DASHBOARD FIRST-RUN SETUP CODE` and paste it into `/setup`. Choose a Dashboard password of at least 12 characters. This one-time code prevents another visitor from claiming the first admin account. It is deleted after setup.
-6. Open **ระบบและความปลอดภัย → ตั้งค่า Telegram Bot Token**. Paste the token from `@BotFather` and click **บันทึกและเชื่อมต่อ Telegram**. The server verifies the token before replacing the saved one.
-7. Open **AI & โมเดล**. Select a provider/model and enter the provider API Key. Press **บันทึกการตั้งค่า**, then **ทดสอบการเชื่อมต่อ AI**.
-8. Add the bot to the target Telegram group, make it an administrator and grant **Delete Messages**. Disable Privacy Mode via `@BotFather` (`/setprivacy` → select bot → `Disable`) if needed so it can receive all group messages. Re-add the bot after changing Privacy Mode.
+4. Deploy and open the Railway public domain. On a fresh `/data` Volume, create a username and a Dashboard password of at least 12 characters on the setup page. If the Volume already has an account, sign in with its username and password.
+5. Open **ระบบและความปลอดภัย → ตั้งค่า Telegram Bot Token**. Paste the token from `@BotFather` and click **บันทึกและเชื่อมต่อ Telegram**. The server verifies the token before replacing the saved one.
+6. Open **AI & โมเดล**. Select a provider/model and enter the provider API Key. Press **บันทึกการตั้งค่า**, then **ทดสอบการเชื่อมต่อ AI**.
+7. Add the bot to the target Telegram group, make it an administrator and grant **Delete Messages**. Disable Privacy Mode via `@BotFather` (`/setprivacy` → select bot → `Disable`) if needed so it can receive all group messages. Re-add the bot after changing Privacy Mode.
 8. Use **กลุ่ม Telegram** after the bot has observed a group message. Choose the groups to moderate, or select all groups.
 9. Keep **Dry Run** enabled first. Check **ประวัติการตรวจ** and Railway logs. Turn Dry Run off only after confirming the policy works correctly.
 
 ## First-run security and persistent data
 
-- Dashboard password is created on the website. When no password exists, the server generates a one-time setup code and prints it to Railway Deploy Logs. Enter that code only once at `/setup`.
+- Create the Dashboard username and password on `/setup` when the Volume has no account. The first person to open setup can create the account, so keep the service private until setup is complete. When `auth.json` already exists in `/data`, the app sends visitors to login and requires both username and password.
+- Older Volumes that contain a password but no username can sign in once with username `admin` (or `DASHBOARD_USERNAME`, if set) and the existing password; the app then saves the username in `auth.json`.
 - Dashboard password can be changed later from **ระบบและความปลอดภัย**. Changing it invalidates existing login sessions.
 - AI API Keys and the Telegram Bot Token entered through the Dashboard are encrypted using a random persistent key saved in `DATA_DIR/master.key`; the key and plaintext credentials are never returned to the browser.
 - The Dashboard-entered Telegram Bot Token takes precedence over the optional `TELEGRAM_BOT_TOKEN` environment variable. Removing the Dashboard token falls back to the environment variable, if present.
@@ -52,7 +52,7 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
-The website starts even when no Telegram Token is configured. Open `http://localhost:8080`, read the startup setup code from the terminal, create the Dashboard password, then enter the Telegram Token under **ระบบและความปลอดภัย**. Alternatively, set `TELEGRAM_BOT_TOKEN` in `.env` as a fallback.
+The website starts even when no Telegram Token is configured. Open `http://localhost:8080`, create the Dashboard username and password, then enter the Telegram Token under **ระบบและความปลอดภัย**. Alternatively, set `TELEGRAM_BOT_TOKEN` in `.env` as a fallback.
 
 Run:
 
@@ -91,4 +91,4 @@ Audit events include timestamp, group and message identifiers, sender ID/usernam
 - AI analysis requires a live provider API call, so response time depends on the provider, network and rate limits; instant deletion cannot be guaranteed.
 - AI API usage may incur provider charges. Subscription access to ChatGPT does not automatically include OpenAI API credit.
 - If AI fails, the default behavior is Fail Open: leave the message untouched. Fail Closed can be enabled, but is deliberately warned because it may delete messages when AI is unavailable.
-- The Dashboard is password-protected; use HTTPS and a strong password. Keep Railway Deploy Logs private because the one-time setup code appears there during initial setup only.
+- The Dashboard is protected by a username and password; use HTTPS and a strong password.

@@ -11,6 +11,7 @@ import re
 import secrets
 import threading
 import time
+import unicodedata
 from datetime import datetime, timezone
 from collections import defaultdict
 from dataclasses import dataclass
@@ -45,7 +46,7 @@ if not CONFIG_PATH.exists() and DEFAULT_CONFIG_PATH.exists():
 SECRETS_PATH = DATA_DIR / "secrets.enc"
 MASTER_KEY_PATH = DATA_DIR / "master.key"
 AUTH_PATH = DATA_DIR / "auth.json"
-SETUP_TOKEN_PATH = DATA_DIR / "setup.token"
+LEGACY_SETUP_TOKEN_PATH = DATA_DIR / "setup.token"
 CHATS_PATH = DATA_DIR / "known_chats.json"
 AUDIT_PATH = DATA_DIR / "moderation_audit.jsonl"
 AUTH_COOKIE = "telegram_moderator_session"
@@ -61,6 +62,7 @@ BOT_RUNTIME: dict[str, Any] = {"status": "starting", "error": None, "started_at"
 BOT_TASK: asyncio.Task | None = None
 BOT_TOKEN_FINGERPRINT: str | None = None
 BOT_CONTROL_LOCK = asyncio.Lock()
+AUTH_SETUP_LOCK = asyncio.Lock()
 LOGIN_ATTEMPTS: dict[str, list[float]] = defaultdict(list)
 STARTED_AT = time.time()
 
@@ -124,56 +126,59 @@ def _password_digest(password: str, salt: bytes) -> bytes:
     return hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, 420_000, dklen=32)
 
 
+def _normalize_username(username: str) -> str:
+    value = unicodedata.normalize("NFKC", str(username)).strip()
+    if not value or len(value) > 80 or any(ord(char) < 32 or ord(char) == 127 for char in value):
+        raise ValueError("ชื่อผู้ใช้ต้องมี 1–80 ตัวอักษร")
+    return value
+
+
 def auth_configured() -> bool:
     return AUTH_PATH.exists()
 
 
 def initialize_auth_if_possible() -> None:
-    """Bootstrap dashboard auth from env when supplied; otherwise first-run setup is shown."""
+    """Bootstrap dashboard auth from environment variables when supplied."""
     if AUTH_PATH.exists():
         return
     bootstrap = os.getenv("DASHBOARD_PASSWORD", "")
     if len(bootstrap) >= 12:
+        try:
+            username = _normalize_username(os.getenv("DASHBOARD_USERNAME", "admin"))
+        except ValueError:
+            log.warning("DASHBOARD_USERNAME ใช้ไม่ได้ ระบบจะแสดงหน้าตั้งค่าครั้งแรก")
+            return
         salt = secrets.token_bytes(16)
         _write_json_atomic(AUTH_PATH, {
+            "username": username,
             "salt": base64.b64encode(salt).decode("ascii"),
             "password_hash": base64.b64encode(_password_digest(bootstrap, salt)).decode("ascii"),
             "updated_at": datetime.now(timezone.utc).isoformat(),
         })
 
 
-def ensure_setup_token(emit_existing: bool = False) -> str | None:
-    """Create a one-time setup code and expose it only in server logs, not the web page."""
-    initialize_auth_if_possible()
-    if AUTH_PATH.exists():
-        SETUP_TOKEN_PATH.unlink(missing_ok=True)
-        return None
-    if SETUP_TOKEN_PATH.exists():
-        token = SETUP_TOKEN_PATH.read_text(encoding="utf-8").strip()
-        if emit_existing:
-            log.warning("DASHBOARD FIRST-RUN SETUP CODE (ใช้ครั้งเดียวในหน้า /setup): %s", token)
-        return token
-    token = secrets.token_urlsafe(32)
-    tmp = SETUP_TOKEN_PATH.with_suffix(".token.tmp")
-    tmp.write_text(token, encoding="utf-8")
-    try:
-        os.chmod(tmp, 0o600)
-    except OSError:
-        pass
-    os.replace(tmp, SETUP_TOKEN_PATH)
-    log.warning("DASHBOARD FIRST-RUN SETUP CODE (ใช้ครั้งเดียวในหน้า /setup): %s", token)
-    return token
-
-
-def set_dashboard_password(password: str) -> None:
+def set_dashboard_credentials(username: str, password: str) -> None:
+    username = _normalize_username(username)
     if len(password) < 12:
         raise ValueError("รหัสผ่านใหม่ต้องมีอย่างน้อย 12 ตัวอักษร")
     salt = secrets.token_bytes(16)
     _write_json_atomic(AUTH_PATH, {
+        "username": username,
         "salt": base64.b64encode(salt).decode("ascii"),
         "password_hash": base64.b64encode(_password_digest(password, salt)).decode("ascii"),
         "updated_at": datetime.now(timezone.utc).isoformat(),
     })
+
+
+def set_dashboard_password(password: str) -> None:
+    username = os.getenv("DASHBOARD_USERNAME", "admin")
+    if AUTH_PATH.exists():
+        try:
+            current = json.loads(AUTH_PATH.read_text(encoding="utf-8"))
+            username = str(current.get("username") or username)
+        except Exception:
+            log.exception("อ่านชื่อผู้ใช้ Dashboard ไม่สำเร็จ")
+    set_dashboard_credentials(username, password)
 
 
 def verify_dashboard_password(password: str) -> bool:
@@ -187,6 +192,35 @@ def verify_dashboard_password(password: str) -> bool:
         expected = base64.b64decode(data["password_hash"])
         supplied = _password_digest(password, salt)
         return hmac.compare_digest(supplied, expected)
+    except Exception:
+        log.exception("อ่านข้อมูลยืนยันตัวตน Dashboard ไม่สำเร็จ")
+        return False
+
+
+def verify_dashboard_credentials(username: str, password: str) -> bool:
+    if not AUTH_PATH.exists():
+        initialize_auth_if_possible()
+    if not AUTH_PATH.exists():
+        return False
+    try:
+        data = json.loads(AUTH_PATH.read_text(encoding="utf-8"))
+        stored_username = str(data.get("username") or os.getenv("DASHBOARD_USERNAME", "admin"))
+        if _normalize_username(username).casefold() != _normalize_username(stored_username).casefold():
+            return False
+        salt = base64.b64decode(data["salt"])
+        expected = base64.b64decode(data["password_hash"])
+        supplied = _password_digest(password, salt)
+        if not hmac.compare_digest(supplied, expected):
+            return False
+        if not data.get("username"):
+            # Older volumes stored only a password. Preserve access with the legacy
+            # default name and write it once so future logins use the saved name.
+            data["username"] = stored_username
+            data["updated_at"] = datetime.now(timezone.utc).isoformat()
+            _write_json_atomic(AUTH_PATH, data)
+        return True
+    except ValueError:
+        return False
     except Exception:
         log.exception("อ่านข้อมูลยืนยันตัวตน Dashboard ไม่สำเร็จ")
         return False
@@ -783,7 +817,7 @@ async def home(request: Request):
 
 @web_app.get("/setup", response_class=HTMLResponse)
 async def setup_page(request: Request):
-    ensure_setup_token()
+    initialize_auth_if_possible()
     if auth_configured():
         return RedirectResponse("/login", status_code=303)
     return HTMLResponse((WEB_DIR / "setup.html").read_text(encoding="utf-8"))
@@ -811,21 +845,22 @@ async def setup_api(request: Request):
     if len(LOGIN_ATTEMPTS[ip]) >= 8:
         raise HTTPException(status_code=429, detail="ลองตั้งค่ามากเกินไป กรุณารอ 10 นาที")
     body = await request.json()
-    supplied_setup_token = str(body.get("setup_token", ""))
-    expected_setup_token = SETUP_TOKEN_PATH.read_text(encoding="utf-8").strip() if SETUP_TOKEN_PATH.exists() else ""
-    if not expected_setup_token or not hmac.compare_digest(supplied_setup_token, expected_setup_token):
-        LOGIN_ATTEMPTS[ip].append(now)
-        raise HTTPException(status_code=403, detail="รหัสตั้งค่าครั้งแรกไม่ถูกต้อง ตรวจสอบ Railway Deploy Logs")
-    LOGIN_ATTEMPTS.pop(ip, None)
+    username = str(body.get("username", ""))
     password = str(body.get("password", ""))
     confirm = str(body.get("confirm_password", ""))
     if password != confirm:
         raise HTTPException(status_code=400, detail="รหัสผ่านและการยืนยันไม่ตรงกัน")
     try:
-        set_dashboard_password(password)
-        SETUP_TOKEN_PATH.unlink(missing_ok=True)
+        async with AUTH_SETUP_LOCK:
+            initialize_auth_if_possible()
+            if auth_configured():
+                raise HTTPException(status_code=409, detail="Dashboard ถูกตั้งค่าแล้ว")
+            set_dashboard_credentials(username, password)
+    except HTTPException:
+        raise
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    LOGIN_ATTEMPTS.pop(ip, None)
     response = JSONResponse({"ok": True})
     secure = os.getenv("DASHBOARD_COOKIE_SECURE", "auto").lower()
     secure_cookie = secure == "true" or (secure == "auto" and request.headers.get("x-forwarded-proto", request.url.scheme) == "https")
@@ -841,10 +876,11 @@ async def login(request: Request):
     if len(LOGIN_ATTEMPTS[ip]) >= 8:
         raise HTTPException(status_code=429, detail="ลองเข้าสู่ระบบมากเกินไป กรุณารอ 10 นาที")
     body = await request.json()
+    supplied_username = str(body.get("username", ""))
     supplied = str(body.get("password", ""))
-    if not auth_configured() or not verify_dashboard_password(supplied):
+    if not auth_configured() or not verify_dashboard_credentials(supplied_username, supplied):
         LOGIN_ATTEMPTS[ip].append(now)
-        raise HTTPException(status_code=401, detail="รหัสผ่านไม่ถูกต้อง")
+        raise HTTPException(status_code=401, detail="ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง")
     LOGIN_ATTEMPTS.pop(ip, None)
     secure = os.getenv("DASHBOARD_COOKIE_SECURE", "auto").lower()
     secure_cookie = secure == "true" or (secure == "auto" and request.headers.get("x-forwarded-proto", request.url.scheme) == "https")
@@ -1144,7 +1180,11 @@ async def configure_telegram_bot() -> None:
 
 
 async def run_services() -> None:
-    ensure_setup_token(emit_existing=True)
+    try:
+        LEGACY_SETUP_TOKEN_PATH.unlink(missing_ok=True)
+    except OSError:
+        log.warning("ลบรหัสตั้งค่าเก่าจากข้อมูลใน Volume ไม่สำเร็จ")
+    initialize_auth_if_possible()
     try:
         load_settings()
     except Exception:
