@@ -1,0 +1,49 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: telegram-ai-ollama
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+    # Not published to the host. The other containers reach Ollama at http://ollama:11434.
+
+  moderator:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: telegram-ai-moderator
+    restart: unless-stopped
+    depends_on:
+      - ollama
+    environment:
+      PORT: "8080"
+      DATA_DIR: /data
+      LOG_LEVEL: INFO
+      AI_MODEL: ${AI_MODEL:-ollama_chat/qwen3:4b}
+      LITELLM_API_BASE: ${LITELLM_API_BASE:-http://ollama:11434}
+      LITELLM_API_KEY: ${LITELLM_API_KEY:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      DASHBOARD_COOKIE_SECURE: auto
+    volumes:
+      - moderator_data:/data
+    ports:
+      - "127.0.0.1:${MODERATOR_PORT:-8080}:8080"
+
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: telegram-ai-open-webui
+    restart: unless-stopped
+    depends_on:
+      - ollama
+    environment:
+      OLLAMA_BASE_URL: http://ollama:11434
+      WEBUI_SECRET_KEY: ${WEBUI_SECRET_KEY:?Set WEBUI_SECRET_KEY in .env before starting}
+    volumes:
+      - openwebui_data:/app/backend/data
+    ports:
+      - "127.0.0.1:${WEBUI_PORT:-3000}:8080"
+
+volumes:
+  ollama_data:
+  moderator_data:
+  openwebui_data:
